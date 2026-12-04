@@ -1,6 +1,9 @@
+Скопируй весь блок ниже и вставь в `D:\projects\scripts\repo bootstrapper\README.md`:
+
+```markdown
 # gh-init (Repo Bootstrapper)
 
-Утилита командной строки на Python, которая создаёт новый проект локально, генерирует базовые файлы и `README.md`, создаёт репозиторий на GitHub через API, делает первый коммит и отправляет код в ветку `main`.
+CLI-утилита на Python для мгновенного старта проектов в рабочей директории `D:\projects` и автоматической публикации на GitHub (`koumorikai`) в ветку `main`.
 
 ---
 
@@ -8,14 +11,85 @@
 
 Вместо ручного создания папок, копирования `.gitignore`, написания стартового кода, создания репозитория в браузере и ввода команд Git всё делается одной командой:
 
-* Раскладывает проекты по категориям (`apps`, `bots`, `scripts`, `www`, `algo`, `practice`), чтобы не смешивать разные типы задач в одной папке.
-* Создаёт стартовый каркас под выбранный стек (`python`, `bot`, `react`, `flutter`, `cpp`), `.gitignore`, `.env.example` и `README.md`.
-* Создаёт репозиторий на GitHub (по умолчанию приватный, с флагом `--public` — публичный) и выполняет `git init -b main`, `git add .`, `git commit` и `git push -u origin main`.
+* **Раскладывает проекты по категориям** (`apps`, `bots`, `scripts`, `www`, `algo`, `practice`), чтобы не смешивать разные типы задач в одной папке.
+* **Генерирует каркасы под выбранный стек** (`python`, `bot`, `flask`, `django`, `react`, `flutter`, `cpp`), создаёт `.gitignore`, `.env.example` и автоматически собирает дерево файлов для `README.md`.
+* **Автоматизирует Git и GitHub API** — создаёт репозиторий на GitHub (по умолчанию приватный, с флагом `--public` — публичный) и выполняет `git init -b main`, `git add .`, `git commit` и `git push -u origin main`.
 
 ---
 
 ## Установка
 
-1. Помести файлы утилиты (`main.py`, `github_api.py`, `templates.py`, `gh-init.bat`) в постоянную папку, например:
+1. Помести файлы утилиты (`main.py`, `github_api.py`, `templates.py`, `gh-init.bat`) в постоянную папку:
    ```text
    D:\projects\scripts\repo bootstrapper
+
+```
+
+2. Добавь путь к этой папке в системную переменную `PATH` (через *Систему → Дополнительные параметры системы → Переменные среды*), чтобы вызывать `gh-init` из любого терминала (`PowerShell` или `cmd`).
+3. Задай персональный токен доступа GitHub (`GITHUB_TOKEN`) в переменных среды:
+```powershell
+setx GITHUB_TOKEN "ghp_ваш_токен"
+
+```
+
+
+После выполнения команды перезапусти терминал или VS Code.
+
+---
+
+## Использование
+
+```text
+gh-init [-h] [-t {apps,bots,scripts,www,algo,practice}] [--public] [-d DESC] name [{python,bot,flask,django,react,flutter,cpp}]
+
+```
+
+### Примеры команд
+
+```powershell
+# Telegram-бот на aiogram 3 в D:\projects\bots\tg-alert
+gh-init tg-alert bot -d "Бот уведомлений"
+
+# Бэкенд на Flask в D:\projects\apps\api-service
+gh-init api-service flask -t apps -d "REST API на Flask"
+
+# Проект на Django в D:\projects\apps\web-portal
+gh-init web-portal django -t apps -d "Веб-приложение на Django"
+
+# Публичный фронтенд на React + Vite + TypeScript в D:\projects\www\promo-site
+gh-init promo-site react -t www --public -d "Промо-сайт"
+
+# Проект на Flutter в D:\projects\apps\mobile_app
+gh-init mobile_app flutter -t apps -d "Мобильное приложение"
+
+# Задача на C++ в D:\projects\practical assignment\lab-3
+gh-init lab-3 cpp -t practice -d "Лабораторная работа №3"
+
+```
+
+Если флаг `-t` / `--type` не указан, утилита предложит выбрать раздел в интерактивном режиме или использовать папку по умолчанию для выбранного стека.
+
+---
+
+## Структура репозитория
+
+```text
+repo-bootstrapper/
+├── gh-init.bat       # Обёртка для запуска CLI из любой директории
+├── github_api.py     # Создание репозитория через GitHub REST API
+├── main.py           # Парсинг аргументов, генерация стека и операции Git
+├── templates.py      # Шаблоны стеков, генерация дерева и сборка README.md
+└── README.md         # Документация проекта
+
+```
+
+```
+
+После сохранения `README.md` закоммить и запушь изменения в репозиторий `repo-bootstrapper`:
+
+```powershell
+git add README.md
+git commit -m "docs: update README with new stacks and usage examples"
+git push
+
+```

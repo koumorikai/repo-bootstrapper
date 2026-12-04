@@ -1,15 +1,84 @@
 import argparse
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
+import tempfile
 from github_api import create_github_repo
 from templates import STACK_META, TEMPLATES, WORKSPACE_DIRS, write_project_files
 
 BASE_WORKSPACE = Path(r"D:\projects")
 
 
+def run_cmd(args: list[str] | str, cwd: Path, use_shell: bool = False, env: dict[str, str] | None = None) -> None:
+    subprocess.run(args, cwd=cwd, check=True, shell=use_shell, env=env)
+
+
 def run_git(args: list[str], cwd: Path) -> None:
-    subprocess.run(["git", *args], cwd=cwd, check=True)
+    run_cmd(["git", *args], cwd=cwd, use_shell=False)
+
+
+def sanitize_dart_package_name(name: str) -> str:
+    """Приводит имя проекта к валидному snake_case для Flutter."""
+    cleaned = re.sub(r"[^a-zA-Z0-9_]", "_", name.lower())
+    cleaned = re.sub(r"_+", "_", cleaned).strip("_")
+    if not cleaned or cleaned[0].isdigit():
+        cleaned = f"app_{cleaned}" if cleaned else "flutter_app"
+    return cleaned
+
+
+def _move_contents(src_dir: Path, dst_dir: Path) -> None:
+    for item in src_dir.iterdir():
+        target = dst_dir / item.name
+        if target.exists():
+            if target.is_dir():
+                shutil.rmtree(target)
+            else:
+                target.unlink()
+        shutil.move(str(item), str(target))
+
+
+def scaffold_stack(project_dir: Path, name: str, stack: str) -> None:
+    """Запускает штатные CLI-команды создания проекта для React и Flutter."""
+    if stack not in {"react", "flutter"}:
+        return
+
+    env = os.environ.copy()
+    env["NPM_CONFIG_YES"] = "true"
+    env["CI"] = "true"
+
+    with tempfile.TemporaryDirectory(dir=project_dir.parent) as tmp_str:
+        tmp_root = Path(tmp_str)
+
+        if stack == "react":
+            npm_bin = shutil.which("npm.cmd") or shutil.which("npm")
+            if not npm_bin:
+                raise FileNotFoundError("Не найден npm в PATH.")
+            pkg_folder = "vite-project"
+            cmd = (
+                f'"{npm_bin}" create --yes vite@latest {pkg_folder} '
+                f"-- --template react-ts --no-interactive"
+            )
+            subprocess.run(
+                cmd,
+                cwd=tmp_root,
+                check=True,
+                shell=True,
+                env=env,
+                input="\n\n\n",
+                text=True,
+            )
+            _move_contents(tmp_root / pkg_folder, project_dir)
+
+        elif stack == "flutter":
+            flutter_bin = shutil.which("flutter.bat") or shutil.which("flutter")
+            if not flutter_bin:
+                raise FileNotFoundError("Не найден flutter в PATH.")
+            pkg_name = sanitize_dart_package_name(name)
+            cmd = f'"{flutter_bin}" create --org com.koumorikai --project-name {pkg_name} {pkg_name}'
+            run_cmd(cmd, cwd=tmp_root, use_shell=True, env=env)
+            _move_contents(tmp_root / pkg_name, project_dir)
 
 
 def resolve_target_dir(name: str, stack: str, folder_type: str | None) -> Path:
@@ -39,6 +108,8 @@ def main() -> None:
         epilog=(
             "Примеры:\n"
             '  gh-init tg-alert bot -d "Бот уведомлений"\n'
+            '  gh-init api-service flask -t apps -d "Бэкенд на Flask"\n'
+            '  gh-init web-portal django -t apps -d "Проект на Django"\n'
             '  gh-init promo-site react -t www --public -d "Новый сайт"\n'
             '  gh-init lab-3 cpp -t practice -d "Лабораторная №3"\n'
         ),
@@ -50,7 +121,7 @@ def main() -> None:
         nargs="?",
         default="python",
         choices=list(TEMPLATES.keys()),
-        help="Стек проекта (python, bot, react, flutter, cpp)",
+        help="Стек проекта (python, bot, flask, django, react, flutter, cpp)",
     )
     parser.add_argument(
         "-t",
@@ -75,9 +146,10 @@ def main() -> None:
     if project_dir.exists():
         raise FileExistsError(f"Папка уже существует: {project_dir}")
 
-    print(f"\n[1/4] Создаю каркас ({args.stack}) в {project_dir}...")
+    print(f"\n[1/4] Генерирую проект ({args.stack}) в {project_dir}...")
     project_dir.mkdir(parents=True)
-    write_project_files(project_dir, name=args.name, stack=args.stack, description=args.desc)
+    scaffold_stack(project_dir=project_dir, name=args.name, stack=args.stack)
+    write_project_files(project_dir=project_dir, name=args.name, stack=args.stack, description=args.desc)
 
     print(f"[2/4] Создаю {'публичный' if args.public else 'приватный'} репозиторий на GitHub...")
     clone_url = create_github_repo(
